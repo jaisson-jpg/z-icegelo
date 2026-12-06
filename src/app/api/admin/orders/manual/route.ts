@@ -21,11 +21,16 @@ export async function POST(req: NextRequest) {
       customerCpfCnpj,
       address,
       deliveryFee = 0,
+      discountAmount = 0,
       needsInvoice = false,
       note,
       items,              // [{productId, quantity, unitPrice}]
       createAndConfirm,   // se true: cria CONFIRMED, baixa estoque, aplica fidelidade TUDO
     } = body;
+
+    // Normaliza desconto (sempre >= 0)
+    const parsedDiscount = parseFloat(String(discountAmount ?? 0));
+    const discount = isNaN(parsedDiscount) || parsedDiscount < 0 ? 0 : parsedDiscount;
 
     if (!customerName || !customerPhone || !items || items.length === 0) {
       return NextResponse.json({ error: "Nome, telefone e pelo menos 1 item são obrigatórios" }, { status: 400 });
@@ -107,6 +112,8 @@ export async function POST(req: NextRequest) {
     }
 
     total += deliveryFee;
+    // Aplica desconto (nunca deixa o total negativo)
+    total = Math.max(0, total - discount);
 
     // 3) Preparar status
     const initialStatus = createAndConfirm ? "CONFIRMED" : "AWAITING_CONFIRMATION";
@@ -137,6 +144,7 @@ export async function POST(req: NextRequest) {
       category,
       total,
       deliveryFee,
+      discountAmount: discount,
       needsInvoice,
       status: initialStatus,
       adminNotes: note || null,

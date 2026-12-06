@@ -4,6 +4,7 @@ import { ConfirmOrderButton } from "@/components/admin/ConfirmOrderButton";
 import { InvoiceActions } from "@/components/InvoiceActions";
 import { DeleteOrderButton } from "@/components/admin/DeleteOrderButton";
 import { ManualOrderButton } from "@/components/admin/ManualOrderButton";
+import { ShareOrderWhatsApp } from "@/components/admin/ShareOrderWhatsApp";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,8 @@ export default async function AdminPedidosPage({
       <div className="grid grid-cols-1 gap-4">
         {orders.map((order) => {
           const lojista = order.user?.lojista;
+          const discount = Number(order.discountAmount) || 0;
+          const itemsTotal = Number(order.total) - (Number(order.deliveryFee) || 0) + discount;
           return (
             <div key={order.id} className="bg-white rounded-2xl border shadow-sm hover:shadow-md transition-shadow overflow-hidden">
               {/* Header do Card */}
@@ -159,8 +162,11 @@ export default async function AdminPedidosPage({
                   </div>
                   <div className="pt-4 border-t border-gray-200 flex justify-between items-end">
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-gray-400 uppercase">Produtos: {formatCurrency(Number(order.total) - (Number(order.deliveryFee) || 0))}</span>
+                      <span className="text-xs font-bold text-gray-400 uppercase">Produtos: {formatCurrency(itemsTotal)}</span>
                       <span className="text-xs font-bold text-blue-400 uppercase">Frete: {formatCurrency(Number(order.deliveryFee) || 0)}</span>
+                      {discount > 0 && (
+                        <span className="text-xs font-bold text-red-500 uppercase">Desconto: -{formatCurrency(discount)}</span>
+                      )}
                       <span className="text-xs font-bold text-gray-400 uppercase mt-1">Total Geral</span>
                     </div>
                     <span className="text-2xl font-black text-[var(--zice-medium)]">{formatCurrency(Number(order.total))}</span>
@@ -218,6 +224,23 @@ export default async function AdminPedidosPage({
                       {(order.needsInvoice || order.invoiceNumber) && (
                         <InvoiceActions orderId={order.id} />
                       )}
+                      <ShareOrderWhatsApp
+                        order={{
+                          orderNumber: order.orderNumber,
+                          customerName: order.customerName,
+                          customerPhone: order.customerPhone,
+                          address: order.address,
+                          total: Number(order.total),
+                          deliveryFee: Number(order.deliveryFee) || 0,
+                          discountAmount: discount,
+                          adminNotes: order.adminNotes,
+                          items: (order.items || []).map((i) => ({
+                            quantity: i.quantity,
+                            subtotal: Number(i.subtotal) || 0,
+                            productName: i.product?.name || "Produto Indisponível",
+                          })),
+                        }}
+                      />
                     </div>
                     
                     {order.status === "CONFIRMED" && order.loyaltyApplied && (

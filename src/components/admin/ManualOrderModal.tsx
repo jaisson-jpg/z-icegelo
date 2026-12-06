@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { X, Plus, Minus, Search, UserCheck, ShoppingBag, Truck, Rocket, BadgeDollarSign, Store, Users, Sparkles, AlertCircle } from "lucide-react";
+import { X, Plus, Minus, Search, UserCheck, ShoppingBag, Truck, Rocket, BadgeDollarSign, BadgePercent, Store, Users, Sparkles, AlertCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
 type User = {
@@ -63,6 +63,7 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
     cpfCnpj: "",
     address: "",
     deliveryFee: "0",
+    discountAmount: "",
     needsInvoice: false,
     note: "",
   });
@@ -96,7 +97,7 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
       setProductSearch("");
       setToastMsg(null);
       setFormCustomer({
-        name: "", phone: "", email: "", cpfCnpj: "", address: "", deliveryFee: "0", needsInvoice: false, note: "",
+        name: "", phone: "", email: "", cpfCnpj: "", address: "", deliveryFee: "0", discountAmount: "", needsInvoice: false, note: "",
       });
     };
   }, [open]);
@@ -140,7 +141,9 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
 
   const totalItems = useMemo(() => items.reduce((a, b) => a + b.subtotal, 0), [items]);
   const deliveryFee = parseFloat(formCustomer.deliveryFee || "0");
-  const total = totalItems + (isNaN(deliveryFee) ? 0 : deliveryFee);
+  const discountValue = parseFloat(formCustomer.discountAmount || "0");
+  const safeDiscount = isNaN(discountValue) || discountValue < 0 ? 0 : discountValue;
+  const total = Math.max(0, totalItems + (isNaN(deliveryFee) ? 0 : deliveryFee) - safeDiscount);
   const totalSacosUnitarios = useMemo(
     () => items.reduce((a, b) => a + b.quantity * b.sacosPerUnit, 0),
     [items]
@@ -257,6 +260,7 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
         customerCpfCnpj: formCustomer.cpfCnpj || null,
         address: formCustomer.address || null,
         deliveryFee,
+        discountAmount: safeDiscount,
         needsInvoice: formCustomer.needsInvoice,
         note: formCustomer.note || null,
         items: items.map((i) => ({
@@ -511,7 +515,21 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
                       onChange={(e) => setFormCustomer({ ...formCustomer, deliveryFee: e.target.value })}
                     />
                   </div>
-                  <div className="flex items-end gap-2 pb-1">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase text-gray-400 tracking-widest flex items-center gap-1">
+                      <BadgePercent size={12} className="text-red-500" /> Desconto (R$)
+                    </label>
+                    <input
+                      className="input-field mt-1 text-red-600 font-bold"
+                      placeholder="0,00"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formCustomer.discountAmount}
+                      onChange={(e) => setFormCustomer({ ...formCustomer, discountAmount: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex items-end gap-2 pb-1 md:col-span-2">
                     <label className="flex items-center gap-3 px-3 py-3 bg-white border rounded-xl cursor-pointer hover:bg-gray-50 transition-colors w-full">
                       <input
                         type="checkbox"
@@ -710,6 +728,14 @@ export function ManualOrderModal({ open, onClose, onSuccess }: Props) {
                     </span>
                     <span className="font-bold text-[var(--zice-dark)]">{formatCurrency(deliveryFee || 0)}</span>
                   </div>
+                  {safeDiscount > 0 && (
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="font-semibold text-red-500 flex items-center gap-1.5">
+                        <BadgePercent size={14} /> Desconto
+                      </span>
+                      <span className="font-bold text-red-600">- {formatCurrency(safeDiscount)}</span>
+                    </div>
+                  )}
                   {totalSacosUnitarios > 0 && (
                     <div className="flex justify-between items-center text-sm py-2 px-3 bg-purple-50 rounded-xl border border-purple-100">
                       <span className="font-bold text-purple-700 flex items-center gap-1.5">
