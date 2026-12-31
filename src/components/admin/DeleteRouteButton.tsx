@@ -13,10 +13,13 @@ export function DeleteRouteButton({ id }: { id: string }) {
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/routes/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Erro ao excluir");
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.detail || j?.error || "Erro ao excluir");
+      }
       router.refresh();
     } catch (e) {
-      alert("Não foi possível excluir a rota.");
+      alert(e instanceof Error ? e.message : "Não foi possível excluir a rota.");
     } finally {
       setBusy(false);
     }

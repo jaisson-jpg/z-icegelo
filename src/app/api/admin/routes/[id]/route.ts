@@ -58,24 +58,30 @@ export async function DELETE(
 
     const orderIds = plan.stops.map((s) => s.orderId).filter(Boolean) as string[];
 
-    await prisma.$transaction(async (tx) => {
-      // Reverte os pedidos gerados pela rota (devolve estoque + desfaz fidelidade) e os exclui
-      if (orderIds.length > 0) {
-        const orders = await tx.order.findMany({
-          where: { id: { in: orderIds } },
-          include: { items: { include: { product: true } } },
-        });
-        for (const order of orders) {
-          await revertOrderEffects(tx, order);
-          await tx.order.delete({ where: { id: order.id } });
+    await prisma.$transaction(
+      async (tx) => {
+        // Reverte os pedidos gerados pela rota (devolve estoque + desfaz fidelidade) e os exclui
+        if (orderIds.length > 0) {
+          const orders = await tx.order.findMany({
+            where: { id: { in: orderIds } },
+            include: { items: { include: { product: true } } },
+          });
+          for (const order of orders) {
+            await revertOrderEffects(tx, order);
+            await tx.order.delete({ where: { id: order.id } });
+          }
         }
-      }
-      await tx.routePlan.delete({ where: { id } });
-    });
+        await tx.routePlan.delete({ where: { id } });
+      },
+      { timeout: 30000, maxWait: 15000 }
+    );
 
     return noCache(NextResponse.json({ ok: true, revertedOrders: orderIds.length }));
   } catch (e) {
     console.error("ERRO ROTA DELETE:", e);
-    return noCache(NextResponse.json({ error: "Erro ao excluir rota" }, { status: 500 }));
+    const detail = e instanceof Error ? e.message : String(e);
+    return noCache(
+      NextResponse.json({ error: "Erro ao excluir rota", detail }, { status: 500 })
+    );
   }
 }

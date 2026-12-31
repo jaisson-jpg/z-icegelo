@@ -21,10 +21,13 @@ export function DeleteOrderButton({ orderId }: { orderId: string }) {
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Erro ao excluir");
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.detail || j?.error || "Erro ao excluir");
+      }
       router.refresh();
     } catch (e) {
-      alert("Erro ao excluir pedido");
+      alert(e instanceof Error ? e.message : "Erro ao excluir pedido");
     } finally {
       setLoading(false);
     }

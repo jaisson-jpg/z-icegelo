@@ -124,13 +124,17 @@ export async function DELETE(
 
   try {
     // Devolve estoque + desfaz fidelidade, depois exclui o pedido (tudo atômico)
-    await prisma.$transaction(async (tx) => {
-      await revertOrderEffects(tx, order);
-      await tx.order.delete({ where: { id } });
-    });
+    await prisma.$transaction(
+      async (tx) => {
+        await revertOrderEffects(tx, order);
+        await tx.order.delete({ where: { id } });
+      },
+      { timeout: 30000, maxWait: 15000 }
+    );
   } catch (e) {
     console.error("ERRO AO EXCLUIR PEDIDO:", e);
-    return NextResponse.json({ error: "Erro ao excluir pedido" }, { status: 500 });
+    const detail = e instanceof Error ? e.message : String(e);
+    return NextResponse.json({ error: "Erro ao excluir pedido", detail }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, stockRestored: order.status === "CONFIRMED" });
