@@ -1,37 +1,17 @@
 "use client";
 
-import { Printer, MessageCircle } from "lucide-react";
+import { useState } from "react";
+import { Download, MessageCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { downloadBlob } from "@/lib/contract-pdf";
+import {
+  routePdfBlob,
+  routePdfFileName,
+  type RoutePdfData,
+  type RoutePdfCompany,
+} from "@/lib/route-pdf";
 
-export type NoteStopItem = {
-  productName: string;
-  sizeName: string | null;
-  quantity: number;
-  unitPrice: number;
-  subtotal: number;
-  sacosPerUnit: number;
-};
-
-export type NoteStop = {
-  customerName: string;
-  customerPhone: string;
-  address: string | null;
-  notes: string | null;
-  totalSacos: number;
-  totalValue: number;
-  items: NoteStopItem[];
-};
-
-export type NoteData = {
-  code: string;
-  name: string | null;
-  date: string;
-  notes: string | null;
-  totalSacos: number;
-  totalValue: number;
-  bySize: { size: string; qty: number }[];
-  stops: NoteStop[];
-};
+export type NoteData = RoutePdfData;
 
 function buildMessage(d: NoteData) {
   const lines: string[] = [];
@@ -63,20 +43,43 @@ function buildMessage(d: NoteData) {
   return lines.join("\n");
 }
 
-export function RouteNoteActions({ data }: { data: NoteData }) {
+export function RouteNoteActions({
+  data,
+  company,
+}: {
+  data: NoteData;
+  company: RoutePdfCompany;
+}) {
   const shareAll = () => {
     const msg = buildMessage(data);
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const [downloading, setDownloading] = useState(false);
+
+  const downloadPdf = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const blob = await routePdfBlob(data, company);
+      downloadBlob(blob, routePdfFileName(data.code));
+    } catch (e) {
+      console.error("ERRO PDF ROTA:", e);
+      alert("Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
     <div className="print:hidden flex flex-wrap gap-3 justify-end mb-4">
       <button
         type="button"
-        onClick={() => window.print()}
-        className="inline-flex items-center gap-2 py-2.5 px-4 rounded-xl bg-white border-2 border-[var(--zice-medium)] text-[var(--zice-medium)] font-bold text-xs uppercase tracking-wider hover:bg-[var(--zice-50)] transition-colors"
+        onClick={downloadPdf}
+        disabled={downloading}
+        className="inline-flex items-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[var(--zice-medium)] to-blue-600 text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-colors disabled:opacity-50"
       >
-        <Printer size={16} /> Imprimir Nota
+        <Download size={16} /> {downloading ? "Gerando PDF..." : "Baixar PDF"}
       </button>
       <button
         type="button"

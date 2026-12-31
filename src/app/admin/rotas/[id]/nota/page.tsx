@@ -74,7 +74,15 @@ export default async function RotaNotaPage({
         </Link>
       </div>
 
-      <RouteNoteActions data={noteData} />
+      <RouteNoteActions
+        data={noteData}
+        company={{
+          name: config?.companyName || "Z-ICE GELO",
+          address: config?.companyAddress || null,
+          phone: config?.companyPhone || null,
+          cnpj: config?.companyCnpj || null,
+        }}
+      />
 
       <div className="route-note max-w-3xl mx-auto bg-white p-6 sm:p-10 my-4 sm:my-8 shadow-lg print:shadow-none print:m-0 print:max-w-none">
         {/* Cabeçalho */}
