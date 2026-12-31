@@ -1,0 +1,36 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+
+export function DeleteRouteButton({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  const handleDelete = async () => {
+    if (!confirm("Excluir este plano de rota? Esta ação não pode ser desfeita.")) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/routes/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Erro ao excluir");
+      router.refresh();
+    } catch (e) {
+      alert("Não foi possível excluir a rota.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={handleDelete}
+      className="p-2.5 rounded-xl text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors disabled:opacity-40"
+      title="Excluir rota"
+    >
+      <Trash2 size={18} />
+    </button>
+  );
+}

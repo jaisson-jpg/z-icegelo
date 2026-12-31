@@ -8,6 +8,7 @@ const navItems = [
   { href: "/admin", label: "Dashboard", icon: "📊", key: "dashboard" },
   { href: "/admin/caixa", label: "Caixa & Lucro", icon: "💰" },
   { href: "/admin/pedidos", label: "Pedidos", icon: "🛍️", key: "pendingOrders" },
+  { href: "/admin/rotas", label: "Rotas", icon: "🗺️" },
   { href: "/admin/clientes", label: "Clientes", icon: "👥", key: "totalCustomers" },
   { href: "/admin/lojistas", label: "Lojistas", icon: "🏪" },
   { href: "/admin/produtos", label: "Produtos", icon: "📦" },

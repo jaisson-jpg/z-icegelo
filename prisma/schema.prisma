@@ -276,3 +276,61 @@ model Investment {
   updatedAt   DateTime           @updatedAt
 }
 
+// ============================================================
+// PLANO DE ROTA LOGÍSTICA
+// ============================================================
+enum RoutePlanStatus {
+  DRAFT
+  CONFIRMED
+}
+
+model RoutePlan {
+  id          String          @id @default(cuid())
+  code        String          @unique
+  name        String?
+  date        DateTime        @default(now())
+  status      RoutePlanStatus @default(DRAFT)
+  notes       String?
+  totalSacos  Int             @default(0)
+  totalValue  Float           @default(0)
+  stopCount   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  confirmedAt DateTime?
+
+  stops RoutePlanStop[]
+}
+
+model RoutePlanStop {
+  id            String    @id @default(cuid())
+  routePlanId   String
+  routePlan     RoutePlan @relation(fields: [routePlanId], references: [id], onDelete: Cascade)
+  userId        String?
+  customerName  String
+  customerPhone String
+  businessName  String?
+  address       String?
+  city          String?
+  position      Int       @default(0)
+  orderId       String?
+  notes         String?
+  totalSacos    Int       @default(0)
+  totalValue    Float     @default(0)
+  createdAt     DateTime  @default(now())
+
+  items RoutePlanItem[]
+}
+
+model RoutePlanItem {
+  id           String        @id @default(cuid())
+  stopId       String
+  stop         RoutePlanStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  productId    String?
+  productName  String
+  sizeName     String?
+  quantity     Int
+  unitPrice    Float
+  subtotal     Float
+  sacosPerUnit Int           @default(1)
+}
+
