@@ -237,3 +237,54 @@ export async function applyLoyaltyToOrder(order: OrderWithItems) {
     };
   });
 }
+
+/**
+ * Reverte os efeitos de um pedido antes de excluí-lo:
+ * 1) Devolve os sacos ao estoque (se o pedido estava CONFIRMED).
+ * 2) Desfaz a fidelidade creditada (pontos do cliente e sacos do lojista).
+ * Deve ser chamado dentro de uma transação, seguido da exclusão do pedido.
+ */
+export async function revertOrderEffects(tx: Tx, order: OrderWithItems) {
+  // 1) Devolve estoque (só se o estoque havia sido baixado — pedido CONFIRMED)
+  if (order.status === "CONFIRMED") {
+    for (const item of order.items) {
+      const sacados = item.quantity * (item.product.sacosPerUnit || 1);
+      if (sacados <= 0) continue;
+      if (item.product.stockCategoryId) {
+        await tx.stockCategory.update({
+          where: { id: item.product.stockCategoryId },
+          data: { quantity: { increment: sacados } },
+        });
+      } else {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: sacados } },
+        });
+      }
+    }
+  }
+
+  // 2) Desfaz fidelidade
+  if (order.loyaltyApplied) {
+    // Pontos do cliente
+    if (order.pointsAwarded > 0) {
+      const pts = await tx.pointTransaction.findFirst({ where: { orderId: order.id } });
+      if (pts) {
+        await tx.user.update({
+          where: { id: pts.userId },
+          data: { points: { decrement: pts.amount } },
+        });
+        await tx.pointTransaction.delete({ where: { id: pts.id } });
+      }
+    }
+
+    // Sacos de fidelidade do lojista
+    const sacos = order.sacosCredited || 0;
+    if (sacos > 0) {
+      const lojista = await findLojistaForOrder(tx, order.userId, order.customerPhone);
+      if (lojista) {
+        await applyLojistaSacos(tx, lojista.id, -sacos);
+      }
+    }
+  }
+}

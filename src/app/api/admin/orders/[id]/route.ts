@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth";
 import { generateInvoiceNumber } from "@/lib/invoice";
-import { applyLoyaltyToOrder } from "@/lib/loyalty";
+import { applyLoyaltyToOrder, revertOrderEffects } from "@/lib/loyalty";
 
 export async function PATCH(
   req: NextRequest,
@@ -113,7 +113,25 @@ export async function DELETE(
   if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const { id } = await params;
-  await prisma.order.delete({ where: { id } });
-  
-  return NextResponse.json({ ok: true });
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    include: { items: { include: { product: true } } },
+  });
+  if (!order) {
+    return NextResponse.json({ error: "Pedido não encontrado" }, { status: 404 });
+  }
+
+  try {
+    // Devolve estoque + desfaz fidelidade, depois exclui o pedido (tudo atômico)
+    await prisma.$transaction(async (tx) => {
+      await revertOrderEffects(tx, order);
+      await tx.order.delete({ where: { id } });
+    });
+  } catch (e) {
+    console.error("ERRO AO EXCLUIR PEDIDO:", e);
+    return NextResponse.json({ error: "Erro ao excluir pedido" }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, stockRestored: order.status === "CONFIRMED" });
 }

@@ -9,7 +9,7 @@ export function DeleteRouteButton({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
 
   const handleDelete = async () => {
-    if (!confirm("Excluir este plano de rota? Esta ação não pode ser desfeita.")) return;
+    if (!confirm("Excluir este plano de rota?\n\nOs pedidos gerados por ele serão excluídos, os sacos voltarão ao estoque e a fidelidade será desfeita.")) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/routes/${id}`, { method: "DELETE" });

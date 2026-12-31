@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth";
+import { revertOrderEffects } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -47,9 +48,32 @@ export async function DELETE(
   if (!session) return noCache(NextResponse.json({ error: "Não autorizado" }, { status: 401 }));
 
   const { id } = await params;
+
   try {
-    await prisma.routePlan.delete({ where: { id } });
-    return noCache(NextResponse.json({ ok: true }));
+    const plan = await prisma.routePlan.findUnique({
+      where: { id },
+      include: { stops: true },
+    });
+    if (!plan) return noCache(NextResponse.json({ error: "Rota não encontrada" }, { status: 404 }));
+
+    const orderIds = plan.stops.map((s) => s.orderId).filter(Boolean) as string[];
+
+    await prisma.$transaction(async (tx) => {
+      // Reverte os pedidos gerados pela rota (devolve estoque + desfaz fidelidade) e os exclui
+      if (orderIds.length > 0) {
+        const orders = await tx.order.findMany({
+          where: { id: { in: orderIds } },
+          include: { items: { include: { product: true } } },
+        });
+        for (const order of orders) {
+          await revertOrderEffects(tx, order);
+          await tx.order.delete({ where: { id: order.id } });
+        }
+      }
+      await tx.routePlan.delete({ where: { id } });
+    });
+
+    return noCache(NextResponse.json({ ok: true, revertedOrders: orderIds.length }));
   } catch (e) {
     console.error("ERRO ROTA DELETE:", e);
     return noCache(NextResponse.json({ error: "Erro ao excluir rota" }, { status: 500 }));

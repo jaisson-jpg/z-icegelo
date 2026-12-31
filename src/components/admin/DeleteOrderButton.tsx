@@ -15,7 +15,7 @@ export function DeleteOrderButton({ orderId }: { orderId: string }) {
   if (!mounted) return <div className="w-9 h-9" />;
 
   const handleDelete = async () => {
-    if (!confirm("Excluir este pedido permanentemente?")) return;
+    if (!confirm("Excluir este pedido?\n\nOs sacos voltarão ao estoque e a fidelidade (pontos do cliente / sacos do lojista) será desfeita.")) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/orders/${orderId}`, {
